@@ -22,7 +22,7 @@ services:
     staticPublishPath: dist
     envVars:
       - key: VITE_API_URL
-        value: https://taskify-api.onrender.com/api
+        value: https://taskify-backend-nf3o.onrender.com/api
     routes:
       - type: rewrite
         source: /*

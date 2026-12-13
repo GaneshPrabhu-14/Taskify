@@ -76,30 +76,54 @@ Exp9/
 
 The client development server proxies `/api` requests to the Express API. For a different frontend origin, update `CLIENT_ORIGIN` in `server/.env`.
 
-## Deploy both services to Render
+## Deploy both services to Render without a Blueprint
 
-The [`render.yaml`](./render.yaml) Blueprint creates two separate Render services from this repository: the Express API (`taskify-api`) and the React static site (`taskify-frontend`). React sends production API requests to `https://taskify-api.onrender.com/api`.
+You can create the API and frontend separately in the Render dashboard from this same GitHub repository; a Blueprint is optional. Choose Render's **Free** instance option for the backend if it is available for your account.
 
-1. Push the repository to GitHub and create a new **Blueprint** in Render, selecting this repository. Review the two services from `render.yaml` and apply the Blueprint.
-2. When prompted for the API's `MONGODB_URI`, enter your MongoDB Atlas connection string. Set `CLIENT_ORIGIN` to the frontend URL (`https://taskify-frontend.onrender.com` for the Blueprint's default name), with no trailing slash. Render generates a `JWT_SECRET`; keep it private and do not commit it.
-3. If Render assigns either service a different public hostname, update the API's `CLIENT_ORIGIN` to the frontend's exact HTTPS origin and the frontend's `VITE_API_URL` to `https://<api-service-host>/api`, then redeploy the affected service.
-4. In MongoDB Atlas **Network Access**, allow connections from the Render API. Prefer allowlisting Render's outbound IP addresses when available. Only use `0.0.0.0/0` if required by your hosting plan, and protect the database with a strong database-user password.
-5. Wait for both services to finish deploying. Verify `https://<api-service-host>/api/health` returns `{"status":"ok","service":"Taskify API"}`, then open the frontend's HTTPS URL and test registration, sign-in, and task operations.
+### 1. Create the backend web service
 
-### Render service settings
+1. In Render, choose **New + → Web Service**, connect GitHub if needed, and select this repository and branch.
+2. Configure the service:
 
-If configuring the services manually instead of using the Blueprint:
+   | Setting | Value |
+   |---|---|
+   | Name | `taskify-backend-nf3o` |
+   | Language/runtime | Node |
+   | Root directory | `server` |
+   | Build command | `npm install` |
+   | Start command | `npm start` |
+   | Instance type | Free, if available |
 
-| Setting | React frontend | Express backend |
-|---|---|---|
-| Render service type | Static Site | Web Service |
-| Root directory | `client` | `server` |
-| Build command | `npm install && npm run build` | `npm install` |
-| Publish directory / start command | `dist` | `npm start` |
-| Health check path | — | `/api/health` |
-| Environment variables | `VITE_API_URL=https://<api-service-host>/api` | `MONGODB_URI`, `JWT_SECRET`, `CLIENT_ORIGIN` |
+3. In **Environment Variables**, add:
+   - `MONGODB_URI` — your MongoDB Atlas connection string.
+   - `JWT_SECRET` — a long, random secret. Do not reuse or publish a real secret.
+   - `CLIENT_ORIGIN` — set this to `https://taskify-frontend-j1tz.onrender.com`.
+4. Create the service and wait for its deploy. The current backend URL is `https://taskify-backend-nf3o.onrender.com`. Check `https://taskify-backend-nf3o.onrender.com/api/health` returns `{"status":"ok","service":"Taskify API"}`.
 
-The static site's rewrite rule in `render.yaml` serves the React application for client-side routes such as `/login` and `/register`. If the Render API URL differs from the Blueprint default, change `VITE_API_URL` in the static site's environment settings and trigger a redeploy; Vite embeds this value during the frontend build. Add any custom frontend domain to the API's comma-separated `CLIENT_ORIGIN` value and redeploy the API.
+### 2. Create the React static site
+
+1. Choose **New + → Static Site**, select the same GitHub repository and branch.
+2. Configure:
+
+   | Setting | Value |
+   |---|---|
+   | Name | `taskify-frontend` |
+   | Root directory | `client` |
+   | Build command | `npm install && npm run build` |
+   | Publish directory | `dist` |
+
+3. Add the environment variable `VITE_API_URL` with the backend URL followed by `/api`: `https://taskify-backend-nf3o.onrender.com/api`.
+4. Create the static site and wait for its deploy. The current frontend URL is `https://taskify-frontend-j1tz.onrender.com`.
+
+### 3. Connect the services
+
+1. Open the backend service's **Environment** settings and set `CLIENT_ORIGIN` to the static site's exact origin: `https://taskify-frontend-j1tz.onrender.com`.
+2. Save the setting and redeploy the backend if Render does not redeploy it automatically.
+3. If either service has a different hostname than the examples, make sure the static site's `VITE_API_URL` points to the actual backend URL. Save and redeploy the static site after changing it; Vite embeds this value during the frontend build.
+4. In MongoDB Atlas **Network Access**, allow connections from the Render API. Prefer allowlisting Render's outbound IP addresses when available, and protect the database with a strong database-user password.
+5. Test registration, sign-in, and task operations on the deployed frontend. Free web services may spin down when idle and take a little longer to respond on the first request.
+
+The [`render.yaml`](./render.yaml) Blueprint is optional and is not needed for these manual dashboard steps. Free-tier availability and limits depend on Render's current offerings and your account.
 
 ## REST API
 
